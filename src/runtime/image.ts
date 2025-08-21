@@ -124,6 +124,63 @@ function getPreset(ctx: ImageCTX, name?: string): ImageOptions {
   return ctx.options.presets[name]
 }
 
+function buildResponsiveSrcset(ctx: ImageCTX, input: string, opts: ImageSizesOptions, widthCandidates: number[], sizesVal: string): ImageSizes {
+  const srcsetVariants = []
+  const height = parseSize(opts.modifiers?.height)
+  
+  for (const width of widthCandidates) {
+    const candidateHeight = height || width // maintain aspect ratio or use square
+    srcsetVariants.push({
+      width,
+      src: ctx.$img!(input, {
+        ...opts.modifiers,
+        width,
+        height: candidateHeight,
+      }, opts),
+    })
+  }
+
+  finaliseSrcsetVariants(srcsetVariants)
+  
+  const defaultVariant = srcsetVariants[srcsetVariants.length - 1]
+  const srcsetVal = srcsetVariants.map(v => `${v.src} ${v.width}w`).join(', ')
+
+  return {
+    sizes: sizesVal,
+    srcset: srcsetVal,
+    src: defaultVariant?.src,
+  }
+}
+
+function buildDensitySrcset(ctx: ImageCTX, input: string, opts: ImageSizesOptions, width: number, height: number | undefined, densities: number[], minWidth: number): ImageSizes {
+  const srcsetVariants = []
+  
+  for (const density of densities) {
+    const candidateWidth = density === 1 ? width : Math.max(minWidth, Math.round(width * density))
+    const candidateHeight = height ? Math.round(height * density) : candidateWidth
+    
+    srcsetVariants.push({
+      width: density,
+      src: ctx.$img!(input, {
+        ...opts.modifiers,
+        width: candidateWidth,
+        height: candidateHeight,
+      }, opts),
+    })
+  }
+
+  finaliseSrcsetVariants(srcsetVariants)
+  
+  const defaultVariant = srcsetVariants[srcsetVariants.length - 1]
+  const srcsetVal = srcsetVariants.map(v => `${v.src} ${v.width}x`).join(', ')
+
+  return {
+    sizes: undefined,
+    srcset: srcsetVal,
+    src: defaultVariant?.src,
+  }
+}
+
 function getSizes(ctx: ImageCTX, input: string, opts: ImageSizesOptions): ImageSizes {
   const width = parseSize(opts.modifiers?.width)
   const height = parseSize(opts.modifiers?.height)
@@ -131,6 +188,33 @@ function getSizes(ctx: ImageCTX, input: string, opts: ImageSizesOptions): ImageS
   const densities = opts.densities?.trim() ? parseDensities(opts.densities.trim()) : ctx.options.densities
   checkDensities(densities)
 
+  // Detect responsive sizes (vw, %, vmin, vmax) - only pure viewport units without px fallbacks
+  const sizesValues = Object.values(sizes)
+  const hasResponsiveSizes = typeof opts.sizes === 'string' && 
+    /vw|%|vmin|vmax/.test(opts.sizes) && 
+    sizesValues.length > 0 &&
+    sizesValues.every(size => 
+      typeof size === 'string' && /vw|%|vmin|vmax/.test(size) && !/px/.test(size)
+    )
+  
+  // Get width candidates
+  const minWidth = (ctx.options as any).minWidth || 320
+  const fromScreens = Object.values(ctx.options.screens || {}).filter(Boolean).sort((a: number, b: number) => a - b)
+  const defaults = [320, 400, 640, 750, 828, 1080, 1200, 1920, 2048, 3840]
+  const baseCandidates = (ctx.options as any).widths?.length ? (ctx.options as any).widths : (fromScreens.length ? fromScreens : defaults)
+  const widthCandidates = baseCandidates.filter((w: number) => w >= minWidth)
+
+  if (hasResponsiveSizes) {
+    // Responsive sizes mode: use w-descriptor with width candidates, ignore densities
+    return buildResponsiveSrcset(ctx, input, opts, widthCandidates, opts.sizes as string)
+  }
+  
+  if (Number.isFinite(width) && (opts.sizes === undefined || opts.sizes === '')) {
+    // X-descriptor mode: width set, no sizes
+    return buildDensitySrcset(ctx, input, opts, width!, height, densities, minWidth)
+  }
+
+  // Original behavior for non-responsive sizes or fallback
   const hwRatio = (width && height) ? height / width : 0
   const sizeVariants = []
   const srcsetVariants = []

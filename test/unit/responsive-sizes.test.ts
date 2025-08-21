@@ -52,10 +52,9 @@ describe('Responsive sizes fix', () => {
       modifiers: {}
     })
     
-    console.log('Current result:', result)
-    
     // This should NOT contain 1w or 2w entries
     expect(result.srcset).not.toMatch(/\b[12]w\b/)
+    expect(result.srcset).toMatch(/320w.*640w.*768w/)
   })
 
   it('reproduces issue with vw sizes without base width', () => {
@@ -64,10 +63,9 @@ describe('Responsive sizes fix', () => {
       modifiers: {}
     })
     
-    console.log('Current result with sm/md vw:', result)
-    
     // This should NOT contain 1w or 2w entries
     expect(result.srcset).not.toMatch(/\b[12]w\b/)
+    expect(result.srcset).toMatch(/320w.*640w.*768w/)
   })
 
   it('should use x-descriptor when width is set and no sizes', () => {
@@ -75,8 +73,6 @@ describe('Responsive sizes fix', () => {
       modifiers: { width: 300 },
       densities: '1x 2x'
     })
-    
-    console.log('x-descriptor result:', result)
     
     // Should use x-descriptor, not w-descriptor
     expect(result.srcset).toMatch(/1x.*2x/)
@@ -88,8 +84,6 @@ describe('Responsive sizes fix', () => {
       sizes: 'xs:100vw md:300px lg:400px',
       modifiers: { width: 1000, height: 500 }
     })
-    
-    console.log('Mixed units result:', result)
     
     // Should use w-descriptor for mixed units (original behavior)
     expect(result.srcset).toMatch(/w/)
@@ -105,8 +99,6 @@ describe('Responsive sizes fix', () => {
       modifiers: {}
     })
     
-    console.log('Percentage result:', result)
-    
     // Should use responsive mode with width candidates
     expect(result.srcset).not.toMatch(/\b[12]w\b/)
     expect(result.srcset).toMatch(/320w.*640w/)
@@ -117,8 +109,6 @@ describe('Responsive sizes fix', () => {
       sizes: '50vmin',
       modifiers: {}
     })
-    
-    console.log('vmin result:', result)
     
     // Should use responsive mode with width candidates
     expect(result.srcset).not.toMatch(/\b[12]w\b/)
@@ -173,8 +163,6 @@ describe('Responsive sizes fix', () => {
       modifiers: {}
     })
     
-    console.log('Custom widths result:', result)
-    
     // Should use the custom widths instead of defaults
     expect(result.srcset).toMatch(/400w.*800w.*1200w/)
     expect(result.srcset).not.toMatch(/320w/)
@@ -220,8 +208,6 @@ describe('Responsive sizes fix', () => {
       sizes: '100vw',
       modifiers: {}
     })
-    
-    console.log('Minimum width result:', result)
     
     // Should not include widths below 320px
     expect(result.srcset).not.toMatch(/100w/)
